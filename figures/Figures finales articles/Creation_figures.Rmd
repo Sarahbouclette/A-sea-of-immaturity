@@ -1,0 +1,1487 @@
+---
+title: "Création des figures pour l'article"
+output: html_document
+date: "2026-07-10"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r cars}
+summary(cars)
+```
+
+# Résultats du random forest
+
+```{r random forest for Lm_max}
+
+df_test<- readRDS("~/Sea_of_immaturity/figures/Figures articles/data/RdForest_dftest_lm_max.rds")
+df_model <- readRDS("~/Sea_of_immaturity/figures/Figures articles/data/rf_model_lm_max.rds")
+data_rf_known <- readRDS( "~/Sea_of_immaturity/figures/Figures articles/data/data_rf_known_lmmax.rds")
+rf_model <- readRDS("~/Sea_of_immaturity/figures/Figures articles/data/rf_model_ranger_lm_max.rds")
+
+# Calculer R² dans l’échelle originale
+ss_res_real <- sum((df_test$Observed - df_test$Predicted)^2)
+ss_tot_real <- sum((df_test$Observed - mean(df_test$Observed))^2)
+r2_real <- 1 - (ss_res_real / ss_tot_real)
+
+p_max <- ggplot(df_test, aes(x = Predicted, y = Observed, text = info_text, color = Class)) + 
+  geom_point(alpha = 0.6) + 
+  geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") + 
+  labs(title = "Observed vs predicted values of log(Lm_max)", 
+       x = "Observed log(Lm_max) values", y = "Predicted log(Lm_max) values") + 
+  annotate("text", x = min(df_test$Observed), y = max(df_test$Predicted), 
+           label = paste("R² =", round(r2_real, 3)), 
+           hjust = 0, size = 5, color = "blue")
+
+pdp_Lmax <- pdp::partial(
+  rf_model,
+  pred.var = "log_LMax",   # adapter au vrai nom de la variable
+  train = data_rf_known %>%select(all_of(best_vars)),
+  grid.resolution = 100
+)
+
+pdp_plot_max <- ggplot(data_rf_known, aes(log_LMax, log_Lm_max)) +
+  geom_point(aes(colour = Class), alpha = 0.6) +
+  
+  ## Régression linéaire
+  geom_smooth(
+    aes(linetype = "Linear regression (Observed data)"),
+    method = "lm",
+    se = FALSE,
+    colour = "grey40",
+    linewidth = 1
+  ) +
+  
+  ## Courbe RF
+  geom_line(
+    data = pdp_Lmax,
+    aes(x = log_LMax, y = yhat, linetype = "Partial dependence (Random forest)"),
+    inherit.aes = FALSE,
+    colour = "black",
+    linewidth = 1.2
+  ) +
+  
+  scale_linetype_manual(
+    name = "",
+    values = c(
+      "Linear regression (Observed data)" = "dashed",
+      "Partial dependence (Random forest)" = "solid"
+    )
+  ) +
+  
+  labs(
+    x = expression(log[10]~L[Max]),
+    y = expression(log[10]~Lm[max]),
+    colour = "Class"
+  ) +
+    labs(title = bquote("Observed and Predicted relationship between " ~ Lm[max] ~ " and " ~ L[Max])) +
+  theme_classic()
+
+importance_df_max <- as.data.frame(rf_model$variable.importance) %>%
+  rownames_to_column(var = "Variable") %>%
+  rename( importance = `rf_model$variable.importance`)%>%
+  arrange(desc(importance))  # Trier par importance décroissante
+
+Predictors_max <- ggplot(importance_df_max, aes(x = reorder(Variable, importance), y = importance)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(title = "Variable Importance for Predicting Lm_max", x = "Variables", y = "Importance") 
+
+Predictors_max
+
+```
+
+```{r random forest for Lm_min}
+df_test<- readRDS("~/Sea_of_immaturity/figures/Figures articles/data/RdForest_dftest_lm_min.rds")
+df_model <- readRDS("~/Sea_of_immaturity/figures/Figures articles/data/rf_model_lm_min.rds")
+data_rf_known <- readRDS( "~/Sea_of_immaturity/figures/Figures articles/data/data_rf_known_lmmin.rds")
+
+# Calculer R² dans l’échelle originale
+ss_res_real <- sum((df_test$Observed - df_test$Predicted)^2)
+ss_tot_real <- sum((df_test$Observed - mean(df_test$Observed))^2)
+r2_real <- 1 - (ss_res_real / ss_tot_real)
+
+p_min <- ggplot(df_test, aes(x = Predicted, y = Observed, text = info_text, color = Class)) + 
+  geom_point(alpha = 0.6) + 
+  geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") + 
+  labs(title = "Observed vs predicted values of log(Lm_min)", 
+       x = "Observed log(Lm_min) values", y = "Predicted log(Lm_min) values") + 
+  annotate("text", x = min(df_test$Observed), y = max(df_test$Predicted), 
+           label = paste("R² =", round(r2_real, 3)), 
+           hjust = 0, size = 5, color = "blue")
+
+pdp_Lmin <- pdp::partial(
+  rf_model,
+  pred.var = "log_LMax",   # adapter au vrai nom de la variable
+  train = data_rf_known %>% select(all_of(best_vars)),
+  grid.resolution = 100
+)
+
+pdp_plot_min <- ggplot(data_rf_known, aes(log_LMax, log_Lm_min)) +
+  geom_point(aes(colour = Class), alpha = 0.6) +
+  
+  ## Régression linéaire
+  geom_smooth(
+    aes(linetype = "Linear regression (Observed data)"),
+    method = "lm",
+    se = FALSE,
+    colour = "grey40",
+    linewidth = 1
+  ) +
+  
+  ## Courbe RF
+  geom_line(
+    data = pdp_Lmin,
+    aes(x = log_LMax, y = yhat, linetype = "Partial dependence (Random forest)"),
+    inherit.aes = FALSE,
+    colour = "black",
+    linewidth = 1.2
+  ) +
+  
+  scale_linetype_manual(
+    name = "",
+    values = c(
+      "Linear regression (Observed data)" = "dashed",
+      "Partial dependence (Random forest)" = "solid"
+    )
+  ) +
+  
+  labs(
+    x = expression(log[10]~L[Max]),
+    y = expression(log[10]~Lm[min]),
+    colour = "Class"
+  ) +
+  labs(title = bquote("Observed and Predicted relationship between " ~ Lm[min] ~ " and " ~ L[Max])
+)+
+  theme_classic()
+
+importance_df_min <- as.data.frame(rf_model$variable.importance) %>%
+  rownames_to_column(var = "Variable") %>%
+  rename( importance = `rf_model$variable.importance`)%>%
+  arrange(desc(importance))  # Trier par importance décroissante
+
+Predictors_min <- ggplot(importance_df_min, aes(x = reorder(Variable, importance), y = importance)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(title = "Variable Importance for Predicting Lm_min", x = "Variables", y = "Importance") 
+
+Predictors_min
+
+```
+
+```{r Bayesian generative model}
+library(ggplot2)
+library(viridis)
+
+# Paramètres de l'espèce test
+Lm_min <- 30
+Lm_max <- 40
+p_min <- 0.1
+p_max <- 0.9
+epsilon <- 1e-4
+delta <- 0.01
+
+# Générer des longueurs de poissons
+Length <- seq(20, 60, by = 0.1)
+
+# Fonction pour calculer beta assurant p_maturity(Lm_max) = 0.9 et p_maturity(Lm_min)=0.1
+
+calculate_beta <- function(Lm_min, Lm_max, p_min, p_max) {
+  log((p_max / (1 - p_max)) / (p_min / (1 - p_min))) / 0.5
+}
+beta <- calculate_beta(Lm_min, Lm_max, p_min, p_max)
+
+
+# Calcul de la probabilité de maturité avec la correction
+p_maturity <- case_when(
+  Length < Lm_min ~ p_min * (Length / Lm_min),  
+  Length >= Lm_min & Length <= Lm_max ~ p_min + (1 - p_min) / (1 + exp(-beta * ((Length - Lm_min) / (Lm_max - Lm_min) - 0.5))),  
+  Length > Lm_max ~ 1 - epsilon - (1 - (p_min + (1 - p_min) / (1 + exp(-beta * (0.5))))) * exp(-beta * (Length - Lm_max))
+)
+
+# Créer un data frame
+df <- data.frame(Length, p_maturity) 
+
+plot <- ggplot(df, aes(x = Length, y = p_maturity, color = p_maturity)) +
+  geom_path(linewidth = 2) +
+  scale_color_viridis_c(option = "viridis") +
+  geom_vline(xintercept = Lm_min, linetype = "dashed", color = "black", linewidth = 1) +
+  geom_vline(xintercept = Lm_max, linetype = "dashed", color = "black", linewidth = 1) +
+  labs(
+    x = "Length (L)",
+    y = bquote("Probability of maturity " (~ P[mat])),
+    title = "Maturity probability curve as a function of length",
+    color = expression(P[mat])
+  ) +
+  theme_classic()
+```
+
+```{r Distribution des maturités}
+load("~/Sea_of_immaturity/figures/Figures articles/data/P_mat_for_new_models.Rdata")
+
+# Calcul manuel de la densité
+dens <- density(P_mat$mean_p_maturity, n = 512, na.rm = TRUE)
+df_dens <- data.frame(x = dens$x, y = dens$y)
+
+distrib_mean_p_mat <- ggplot(df_dens, aes(x = x, y = y, fill = x)) +
+  geom_tile(aes(y = y / 2, height = y)) +
+  scale_fill_viridis_c(option = "viridis") +
+  geom_vline(
+  xintercept = mean(P_mat$mean_p_maturity, na.rm = TRUE),
+  linetype = "dashed",
+  size = 0.5
+  )+
+  labs(
+    title= "Distribution of mean probability of maturity among assemblages",
+    x = expression(bar(P)[mat]),
+    y = "Density",
+    fill = expression(bar(P)[mat])
+  ) +
+  theme_classic()
+```
+
+```{r Distribution de la diversité ontogénétique}
+
+# Calcul manuel de la densité
+dens <- density(P_mat$shannon_index, n = 512, na.rm = TRUE)
+df_dens <- data.frame(x = dens$x, y = dens$y)
+
+distrib_ontogenetic_diver <- ggplot(df_dens, aes(x = x, y = y, fill = x)) +
+  geom_tile(aes(y = y / 2, height = y)) +
+  scale_fill_viridis_c(option = "magma") +
+  geom_vline(
+  xintercept = mean(P_mat$mean_p_maturity, na.rm = TRUE),
+  linetype = "dashed",
+  size = 0.5
+  )+
+  labs(
+    title= "Distribution of ontogenetic diversity among assemblages",
+    x = "Ontogenetic diversity",
+    y = "Density",
+    fill ="Ontogenetic diversity"
+  ) +
+  theme_classic()
+```
+
+```{r Global maps}
+
+library(sf)
+
+load("~/Sea_of_immaturity/data/derived_data/P_mat_w_simpson.Rdata")
+
+site_data <- P_mat
+
+site_sf <- st_as_sf(site_data, coords = c("longitude", "latitude"), crs = 4326, remove=FALSE)
+
+## Créer une carte avec la moyenne des probabilités de maturité
+library(rnaturalearth)
+library(rnaturalearthdata)
+
+# Charger les données de carte du monde
+world <- ne_countries(scale = "medium", returnclass = "sf")
+
+lat_lim <- range(site_sf$latitude, na.rm = TRUE) + c(-5, 5)
+lon_lim <- range(site_sf$longitude, na.rm = TRUE) + c(-5, 5)
+
+plot_mean <- ggplot(site_sf) +
+  geom_sf(data = world, fill = "gray85", color = "grey99") +
+  geom_point(aes(x = longitude, y = latitude, 
+                 color = mean_p_maturity)) +  # Inverse de la variation
+  scale_color_viridis_c(name = expression(bar(P)[mat]))  +
+  coord_sf(
+    xlim = c(-180, 180),
+    ylim = c(-60, 75),
+    expand = FALSE
+  )  +
+  theme_classic() +
+  labs(title = "Spatial patterns of maturity in marine fish assemblages", 
+       x = "Longitude", y = "Latitude")
+
+plot_shannon <- ggplot(site_sf) +
+  geom_sf(data = world, fill = "gray85", color = "grey99") +
+  geom_point(aes(x = longitude, y = latitude, 
+                 color = shannon_index)) +  # Inverse de la variation
+  scale_color_viridis_c(name = "Ontogenetic diversity", option= "A")  +
+  coord_sf(
+    xlim = c(-180, 180),
+    ylim = c(-60, 75),
+    expand = FALSE
+  )  +
+  theme_classic() +
+  labs(title = "Spatial patterns of ontogenetic diversity in marine fish assemblages", 
+       x = "Longitude", y = "Latitude")
+
+plot_survey <- ggplot(site_sf) +
+  geom_sf(data = world, fill = "gray85", color = "grey99") +
+  geom_point(aes(x = longitude, y = latitude, color = Source)) +
+scale_color_manual(
+  values = c(
+    "rls" = "#E69F00",
+    "bruvs_benthic" = "#56B4E9",
+    "bruvs_pelagic" = "#0072B2"
+  )
+) +
+  coord_sf(
+    xlim = c(-180, 180),
+    ylim = c(-60, 75),
+    expand = FALSE
+  ) +
+  theme_classic() +
+  labs(
+    title = "Location of the surveys by source",
+    x = "Longitude",
+    y = "Latitude",
+    color = "Source"
+  )
+```
+
+```{r Mapping trying to average by pixel}
+
+grid <- st_make_grid(site_sf, cellsize = 2, square = FALSE)
+
+grid_sf <- st_sf(id = 1:length(grid), geometry = grid)
+
+# associer chaque point à une cellule
+join <- st_join(site_sf, grid_sf)
+
+# moyenne par cellule
+grid_mean <- join %>%
+  group_by(id) %>%
+  summarise(mean_p = mean(mean_p_maturity, na.rm = TRUE),
+            mean_shanon = mean(shannon_index, na.rm = TRUE),
+            n = n())
+
+# récupérer la géométrie
+grid_mean <- st_join(grid_sf, grid_mean)
+grid_mean <- filter(grid_mean, !is.na(mean_p), !is.na(mean_shanon))
+
+plot_mean <- ggplot() +
+  geom_sf(data = world, fill = "gray85", color = "grey99") +
+  geom_sf(data = grid_mean,
+          aes(fill = mean_p),
+          color = NA) +
+  scale_fill_viridis_c(
+    name = expression(bar(P)[mat]),
+    na.value = "transparent"
+  ) +
+  coord_sf(
+    xlim = c(-180, 180),
+    ylim = c(-60, 75),
+    expand = FALSE
+  ) +
+  theme_classic() +
+  labs(
+    title = "Spatial patterns of maturity in marine fish assemblages",
+    x = "Longitude",
+    y = "Latitude"
+  )
+
+plot_shannon <- ggplot() +
+  geom_sf(data = world, fill = "gray85", color = "grey99") +
+  geom_sf(data = grid_mean,
+          aes(fill = mean_shanon),
+          color = NA) +
+  scale_fill_viridis_c(
+    name = "Ontogenetic diversity",
+    option = "A",
+    na.value = "transparent"
+  ) +
+  coord_sf(
+    xlim = c(-180, 180),
+    ylim = c(-60, 75),
+    expand = FALSE
+  ) +
+  theme_classic() +
+  labs(
+    title = "Spatial patterns of ontogenetic diversity in marine fish assemblages",
+    x = "Longitude",
+    y = "Latitude"
+  )
+
+```
+
+```{r Mapping with grid by method}
+library(sf)
+library(dplyr)
+library(ggplot2)
+library(patchwork)
+library(viridis)
+
+# 1. Regrouper les habitats
+site_sf <- site_sf %>%
+  mutate(
+    Habitat = case_when(
+      Source == "bruvs_pelagic" ~ "Pelagic",
+      Source %in% c("bruvs_benthic", "rls") ~ "Demerso-Benthic",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  filter(!is.na(Habitat))
+
+# 2. Créer une grille hexagonale commune
+grid <- st_make_grid(
+  site_sf,
+  cellsize = 2,
+  square = FALSE
+)
+
+grid_sf <- st_sf(
+  id = seq_along(grid),
+  geometry = grid
+)
+
+# 3. Associer chaque assemblage à une cellule
+join <- st_join(
+  site_sf,
+  grid_sf,
+  join = st_intersects,
+  left = FALSE
+)
+
+# 4. Calculer les moyennes par cellule ET méthode
+grid_mean <- join %>%
+  st_drop_geometry() %>%
+  group_by(id, Habitat) %>%
+  summarise(
+    mean_p = mean(
+      mean_p_maturity,
+      na.rm = TRUE
+    ),
+    mean_shannon = mean(
+      shannon_index,
+      na.rm = TRUE
+    ),
+    n = n(),
+    .groups = "drop"
+  )
+
+# 5. Récupérer la géométrie des cellules
+grid_mean <- grid_mean %>%
+  left_join(
+    grid_sf,
+    by = "id"
+  ) %>%
+  st_as_sf()
+
+# 6. Retirer les moyennes non définies
+grid_mean <- grid_mean %>%
+  filter(
+    is.finite(mean_p),
+    is.finite(mean_shannon)
+  )
+
+# Identifier les sources présentes dans chaque cellule
+grid_sources <- join %>%
+  st_drop_geometry() %>%
+  group_by(id) %>%
+  summarise(
+    has_RLS = any(Source == "rls"),
+    has_BRUVS = any(Source == "bruvs_benthic"),
+    .groups = "drop"
+  )
+
+# Ajouter cette information à grid_mean
+grid_mean <- grid_mean %>%
+  left_join(grid_sources, by = "id")
+
+grid_mean <- grid_mean %>%
+  mutate(
+    Sampling_source = case_when(
+      has_RLS & has_BRUVS  ~ "RLS + BRUVS",
+      has_RLS & !has_BRUVS ~ "RLS only",
+      !has_RLS & has_BRUVS ~ "BRUVS only",
+      TRUE ~ NA_character_
+    )
+  )
+
+# Limites communes entre BRUVS et RLS
+limits_mean <- c(0,1)
+
+limits_shannon <- range(grid_mean$mean_shannon, na.rm = TRUE)
+
+#Fonction pour créer les maps (sans contour)
+make_map <- function(data, habitat, variable, legend_title,
+                     palette = "D", limits = NULL) {
+
+  data_habitat <- data %>%
+    filter(Habitat == habitat)
+
+  subtitle_text <- ifelse(
+    habitat == "Demerso-Benthic",
+    "RLS + BRUVS benthic",
+    "BRUVS pelagic"
+  )
+
+  p <- ggplot() +
+
+    # Fond de carte
+    geom_sf(
+      data = world,
+      fill = "gray85",
+      color = "grey99",
+      linewidth = 0.1
+    ) +
+
+    # Hexagones colorés selon la métrique biologique
+    geom_sf(
+      data = data_habitat,
+      aes(fill = .data[[variable]]),
+      color = NA
+    )
+
+  # Contours selon l'habitat
+  if (habitat == "Demerso-Benthic") {
+
+    # Contours selon les sources RLS / BRUVS
+    p <- p +
+      geom_sf(
+        data = data_habitat,
+        aes(color = Sampling_source),
+        fill = NA,
+        linewidth = 0.2
+      ) +
+      scale_color_manual(
+        name = "Sampling source",
+        values = c(
+          "BRUVS only" = "black",
+          "RLS + BRUVS" = "grey50",
+          "RLS only" = "lightgrey"
+        ),
+        breaks = c(
+          "RLS only",
+          "RLS + BRUVS",
+          "BRUVS only"
+        ),
+        drop = FALSE
+      )
+
+  } else if (habitat == "Pelagic") {
+
+    # Contour gris clair pour toutes les cellules pélagiques
+    # Sans légende supplémentaire
+    p <- p +
+      geom_sf(
+        data = data_habitat,
+        fill = NA,
+        color = "lightgrey",
+        linewidth = 0.2,
+        show.legend = FALSE
+      )
+  }
+
+  if (variable == "mean_p") {
+
+  p <- p +
+    scale_fill_gradientn(
+      name = legend_title,
+      colours = c(
+        "#440154",  # Violet foncé
+        "#31688E",  # Bleu
+        "#35B779",  # Vert
+        "#FDE725",  # Jaune
+        "#FDE725"   # Jaune maintenu
+      ),
+      values = c(0, 0.25, 0.5, 0.8, 1),
+      limits = c(0, 1),
+      breaks = seq(0, 1, 0.2),
+      na.value = "transparent"
+    )
+  } 
+  else {
+
+  p <- p +
+    scale_fill_viridis_c(
+      name = legend_title,
+      option = palette,
+      limits = limits,
+      na.value = "transparent"
+    )} 
+  
+  p <- p +
+    coord_sf(
+      xlim = c(-180, 180),
+      ylim = c(-60, 75),
+      expand = FALSE
+    ) +
+
+    labs(
+      title = habitat,
+      subtitle = subtitle_text,
+      x = "Longitude",
+      y = "Latitude"
+    ) +
+
+    theme_classic(base_size = 11) +
+
+    theme(
+      plot.title = element_text(
+        face = "bold",
+        size = 13,
+        hjust = 0.5
+      ),
+
+      plot.subtitle = element_text(
+        size = 10,
+        color = "gray40",
+        hjust = 0.5,
+        face = "italic"
+      ),
+
+      axis.text = element_text(size = 8),
+      axis.title = element_text(size = 10),
+
+      legend.position = "bottom",
+
+      # Espacement entre titre et barre de couleur
+      legend.title = element_text(
+        size = 10,
+        margin = margin(b = 8)
+      ),
+
+      legend.text = element_text(size = 9)
+    ) +
+
+    guides(
+      fill = guide_colorbar(
+        title.position = "top",
+        title.hjust = 0.5,
+        barwidth = 12,
+        barheight = 0.5
+      ),
+
+      color = guide_legend(
+        override.aes = list(
+          fill = NA,
+          linewidth = 1
+        )
+      )
+    )
+}
+
+plot_mean_Benthic <- make_map(
+  data = grid_mean,
+  habitat = "Demerso-Benthic",
+  variable = "mean_p",
+  legend_title = expression(bar(P)[mat]),
+  palette = "D",
+  limits = limits_mean
+)
+
+plot_mean_Pelagic <- make_map(
+  data = grid_mean,
+  habitat = "Pelagic",
+  variable = "mean_p",
+  legend_title = expression(bar(P)[mat]),
+  palette = "D",
+  limits = limits_mean
+)
+
+plot_shannon_Benthic <- make_map(
+  data = grid_mean,
+  habitat = "Demerso-Benthic",
+  variable = "mean_shannon",
+  legend_title = "Ontogenetic diversity",
+  palette = "A",
+  limits = limits_shannon
+)
+
+plot_shannon_Pelagic <- make_map(
+  data = grid_mean,
+  habitat = "Pelagic",
+  variable = "mean_shannon",
+  legend_title = "Ontogenetic diversity",
+  palette = "A",
+  limits = limits_shannon
+)
+
+# Première ligne : Mean probability of maturity
+row_mean <- (
+  plot_mean_Benthic +
+    labs(title = "Demerso-Benthic") +
+  plot_mean_Pelagic +
+    labs(title = "Pelagic")
+) +
+  plot_layout(
+    ncol = 2,
+    guides = "keep"
+  )
+
+# Deuxième ligne : Shannon
+row_shannon <- (
+  plot_shannon_Benthic +
+    labs(title = "Demerso-Benthic") +
+  plot_shannon_Pelagic +
+    labs(title = "Pelagic")
+) +
+  plot_layout(
+    ncol = 2,
+    guides = "keep"
+  )
+
+# Figure finale
+figure_finale <- (
+  row_mean /
+  row_shannon
+) +
+  plot_annotation(
+    title = "Spatial patterns of maturity and ontogenetic diversity",
+    subtitle = "Comparison between Demerso-Benthic and Pelagic assemblages",
+    tag_levels = "A"
+  )
+
+figure_finale
+
+ggsave(
+  filename = "Spatial_patterns_RLS_BRUVS.png",
+  plot = figure_finale,
+  width = 15,
+  height = 10,
+  dpi = 300,
+  bg = "white"
+)
+```
+
+```{r cumulative distributions}
+load("~/Sea_of_immaturity/data/derived_data/Measurment_data_clustered.Rdata")
+
+library(dplyr)
+library(ggplot2)
+library(ggh4x)
+library(tidyr)
+
+# Fonction pour catégoriser
+categorize_latitude <- function(lat) {
+  lat_abs <- abs(lat)
+  
+  if (lat_abs < 23.5) {
+    return("Tropical")
+  } else if (lat_abs < 35) {
+    return("Subtropical")
+  } else if (lat_abs < 60) {
+    return("Temperate")
+  } else {
+    return("Polar/Subpolar")
+  }
+}
+
+# Définir les zones latitudinales
+Measurment_data_clustered <- Measurment_data_clustered %>%
+  mutate(
+    Latitudinale_zone = sapply(latitude, categorize_latitude),
+
+    Habitat = case_when(
+      Source %in% c("rls", "bruvs_benthic") ~ "Demerso-Benthic",
+      Source == "bruvs_pelagic" ~ "Pelagic",
+      TRUE ~ NA_character_
+    ),
+
+    Method = case_when(
+      Source == "rls" ~ "RLS",
+      Source == "bruvs_benthic" ~ "BRUVS benthic",
+      Source == "bruvs_pelagic" ~ "BRUVS pelagic",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  filter(
+    Latitudinale_zone != "Polar/Subpolar",
+    !is.na(Habitat),
+    !is.na(Method)
+  ) %>%
+  mutate(
+    Habitat = factor(
+      Habitat,
+      levels = c("Demerso-Benthic", "Pelagic")
+    ),
+
+    Method = factor(
+      Method,
+      levels = c("RLS", "BRUVS benthic", "BRUVS pelagic")
+    ),
+
+    Latitudinale_zone = factor(
+      Latitudinale_zone,
+      levels = c("Tropical", "Subtropical", "Temperate")
+    )
+  )
+
+# Sélectionner les individus matures
+mature_indiv <- Measurment_data_clustered %>%
+  filter(
+    p_maturity >= 0.90,
+    !is.na(cluster),
+    !is.na(Latitudinale_zone)
+  )
+
+# Compter les individus matures par cluster
+cluster_counts_mat <- mature_indiv %>%
+  group_by(Habitat, Method, Latitudinale_zone, cluster) %>%
+  summarise(
+    nb_indiv = n(),
+    .groups = "drop"
+  ) %>%
+  arrange(
+    Habitat,
+    Method,
+    Latitudinale_zone,
+    desc(nb_indiv)
+  )
+
+# Calculer les distributions cumulées
+cluster_counts_mat <- cluster_counts_mat %>%
+  group_by(Habitat, Method, Latitudinale_zone) %>%
+  mutate(
+    total_mature_indiv = sum(nb_indiv),
+
+    cum_sum = cumsum(nb_indiv),
+
+    cum_perc = cum_sum / total_mature_indiv,
+
+    cluster_rank = row_number(),
+
+    cluster_perc = cluster_rank / n()
+  ) %>%
+  ungroup()
+
+# Identifier le premier cluster permettant d'atteindre 80 %
+clusters_needed_mat <- cluster_counts_mat %>%
+  filter(cum_perc >= 0.80) %>%
+  group_by(Habitat, Method, Latitudinale_zone) %>%
+  slice_min(
+    order_by = cluster_rank,
+    n = 1,
+    with_ties = FALSE
+  ) %>%
+  ungroup() %>%
+  transmute(
+    Habitat,
+    Method,
+    Latitudinale_zone,
+    threshold_x = cluster_perc
+  )
+
+# Fusionner les données
+plot_data_mat <- cluster_counts_mat %>%
+  left_join(
+    clusters_needed_mat,
+    by = c("Habitat", "Method", "Latitudinale_zone")
+  )
+
+# Couleurs des zones latitudinales
+latitudinal_colors <- c(
+  "Tropical" = "#FFC300",
+  "Subtropical" = "#FF5733",
+  "Temperate" = "#3498DB"
+)
+
+# Figure
+plot_distrib_courbe <- ggplot(
+  plot_data_mat,
+  aes(
+    x = cluster_perc,
+    y = cum_perc,
+    color = Latitudinale_zone
+  )
+) +
+
+  # Courbes cumulées
+  geom_line(
+    linewidth = 1.2
+  ) +
+
+  geom_point(
+    size = 1,
+    alpha = 0.7
+  ) +
+
+  # Seuil des 80 %
+  geom_hline(
+    yintercept = 0.80,
+    linetype = "dashed",
+    color = "black",
+    linewidth = 0.5
+  ) +
+
+  # Position du seuil pour chaque zone
+  geom_vline(
+    data = clusters_needed_mat,
+    aes(
+      xintercept = threshold_x,
+      color = Latitudinale_zone
+    ),
+    linetype = "dashed",
+    linewidth = 0.6,
+    show.legend = FALSE
+  ) +
+
+  # Couleurs
+  scale_color_manual(
+    values = latitudinal_colors,
+    name = "Latitudinal zone"
+  ) +
+
+  # Même échelle pour les trois méthodes
+  scale_x_continuous(
+    limits = c(0, 1),
+    breaks = seq(0, 1, 0.2),
+    labels = scales::label_percent()
+  ) +
+
+  scale_y_continuous(
+    limits = c(0, 1),
+    breaks = seq(0, 1, 0.2),
+    labels = scales::label_percent()
+  ) +
+
+  # FACET NESTED
+  ggh4x::facet_nested(
+    ~ Habitat + Method,
+    scales = "fixed",
+
+    strip = ggh4x::strip_nested(
+      text_x = ggh4x::elem_list_text(
+        face = c("bold", "italic"),
+        size = c(13, 11)
+      ),
+      by_layer_x = TRUE
+    )
+  ) +
+
+  labs(
+    x = "Proportion of surveyed assemblages",
+    y = "Cumulative proportion of mature individuals (Pmat >0.90)"
+  ) +
+
+  theme_minimal(base_size = 12) +
+
+  theme(
+    # Titres
+    plot.title = element_text(
+      face = "bold",
+      size = 15
+    ),
+
+    plot.subtitle = element_text(
+      size = 11,
+      color = "grey40"
+    ),
+
+    # Facettes
+    strip.background = element_rect(
+      fill = "grey92",
+      color = NA
+    ),
+
+    strip.text = element_text(
+      color = "black"
+    ),
+
+    # Axes
+    axis.title = element_text(size = 11),
+    axis.text = element_text(size = 10),
+
+    # Légende
+    legend.position = "top",
+
+    legend.title = element_text(
+      face = "bold",
+      size = 11
+    ),
+
+    # Espacement
+    panel.spacing = unit(1.2, "lines"),
+
+    panel.grid.minor = element_blank()
+  )
+
+plot_distrib_courbe
+
+threshold_values <- plot_data_mat %>%
+  group_by(Habitat, Method, Latitudinale_zone) %>%
+  summarise(
+    threshold_x = first(threshold_x),
+    .groups = "drop"
+  )
+```
+
+```{r Tableau S1}
+library(tidyverse)
+library(sf)
+library(gt)
+
+load("~/Sea_of_immaturity/data/derived_data/Measurment_data_clustered.Rdata")
+load("~/Sea_of_immaturity/data/derived_data/P_mat_w_simpson.Rdata")
+
+P_mat$depth <- 10^P_mat$log_depth - 1
+
+P_mat <- P_mat %>%
+  filter(Source != "bruvs_benthic" | depth < 200)
+
+# ============================================================
+# 1. CONFIGURATION
+# ============================================================
+
+sources <- c("rls", "bruvs_benthic", "bruvs_pelagic")
+
+# Vérifier le nom de la colonne identifiant les espèces
+species_col <- intersect(
+  c("Species", "species", "Species_name", "species_name",
+    "scientific_name", "Scientific_name", "species_id"),
+  names(Measurment_data_clustered)
+)[1]
+
+if (is.na(species_col)) {
+  stop("Colonne des espèces non détectée : renseigner species_col.")
+}
+
+message("Colonne utilisée pour les espèces : ", species_col)
+
+# Fonction pour calculer une proportion sans erreur si tout est NA
+prop_known <- function(x) {
+  if (all(is.na(x))) NA_real_
+  else mean(x, na.rm = TRUE)
+}
+
+
+# ============================================================
+# 2. DONNÉES PAR ASSEMBLAGE
+# ============================================================
+
+surveys <- P_mat %>%
+  as.data.frame() %>%
+  mutate(
+    Source = as.character(Source),
+    Province = as.character(Province),
+
+    longitude = as.numeric(as.character(longitude)),
+    latitude = as.numeric(as.character(latitude)),
+    survey_depth = if_else(
+  Source == "bruvs_pelagic",
+  10,
+  as.numeric(as.character(depth))
+),
+
+    inside_protection = case_when(
+      is.na(protection_status) ~ NA,
+      protection_status == "out" ~ FALSE,
+      TRUE ~ TRUE
+    )
+  ) %>%
+  filter(
+    Source %in% sources,
+    !is.na(cluster)
+  ) %>%
+
+  # Une ligne par assemblage et par méthode
+  distinct(Source, cluster, .keep_all = TRUE)
+
+# Depth range
+format_depth_range <- function(x) {
+  x <- x[is.finite(x)]
+
+  if (length(x) == 0L) {
+    return(NA_character_)
+  }
+
+  sprintf("%.1f (%.1f–%.1f)", mean(x), min(x), max(x))
+}
+
+# ============================================================
+# 3. DONNÉES INDIVIDUELLES
+# ============================================================
+
+individuals <- Measurment_data_clustered %>%
+  as.data.frame() %>%
+  mutate(Source = as.character(Source)) %>%
+  filter(
+    Source %in% sources,
+    !is.na(cluster)
+  ) %>%
+
+  # Garder uniquement les assemblages présents dans P_mat
+  semi_join(
+    surveys %>% select(Source, cluster),
+    by = c("Source", "cluster")
+  )
+
+
+# ============================================================
+# 4. STATISTIQUES PAR MÉTHODE
+# ============================================================
+
+# Assemblages et protection
+survey_stats <- surveys %>%
+  group_by(Source) %>%
+  summarise(
+    Assemblages = n(),
+    Protected = prop_known(inside_protection),
+    `Survey depth (m)` = format_depth_range(survey_depth),
+    .groups = "drop"
+  )
+
+# Espèces et mesures individuelles
+individual_stats <- individuals %>%
+  group_by(Source) %>%
+  summarise(
+    Species = n_distinct(
+      .data[[species_col]],
+      na.rm = TRUE
+    ),
+    Measurements = n(),
+    .groups = "drop"
+  )
+
+# Localisations géographiques valides
+surveys_geo <- surveys %>%
+  filter(
+    is.finite(longitude),
+    is.finite(latitude),
+    between(longitude, -180, 180),
+    between(latitude, -90, 90)
+  )
+
+# Nombre de localisations uniques
+site_stats <- surveys_geo %>%
+  distinct(Source, longitude, latitude) %>%
+  count(Source, name = "Sites")
+
+# Une ligne par province et méthode
+province_presence <- surveys %>%
+  filter(
+    !is.na(Province),
+    Province != ""
+  ) %>%
+  distinct(Source, Province) %>%
+
+  # Nombre de méthodes présentes dans chaque province
+  add_count(Province, name = "n_sources")
+
+province_stats <- province_presence %>%
+  group_by(Source) %>%
+  summarise(
+    n_provinces = n(),
+
+    shared_provinces = sum(n_sources >= 2),
+
+    .groups = "drop"
+  )
+
+# Emprise mondiale fixe
+world_bbox <- st_bbox(
+  c(
+    xmin = -180,
+    ymin = -90,
+    xmax = 180,
+    ymax = 90
+  ),
+  crs = st_crs(4326)
+)
+
+# Grille hexagonale de 2 degrés
+hex_grid <- st_make_grid(
+  st_as_sfc(world_bbox),
+  cellsize = 2,
+  square = FALSE
+)
+
+hex_sf <- st_sf(
+  hex_id = seq_along(hex_grid),
+  geometry = hex_grid
+)
+
+# Points représentant les localisations échantillonnées
+sites_sf <- surveys_geo %>%
+  distinct(Source, longitude, latitude) %>%
+  st_as_sf(
+    coords = c("longitude", "latitude"),
+    crs = 4326
+  )
+
+# Associer les points aux hexagones
+# Désactiver temporairement s2
+old_s2 <- sf_use_s2(FALSE)
+
+# Identifier les hexagones échantillonnés
+hex_presence <- st_join(
+  sites_sf,
+  hex_sf,
+  join = st_intersects,
+  left = FALSE
+) %>%
+  st_drop_geometry() %>%
+  distinct(Source, hex_id) %>%
+  add_count(hex_id, name = "n_sources")
+
+# Réactiver le paramètre initial
+sf_use_s2(old_s2)
+
+# Résumé par méthode
+hex_stats <- hex_presence %>%
+  group_by(Source) %>%
+  summarise(
+    n_hexagons = n(),
+
+    shared_hexagons = sum(n_sources >= 2),
+
+    .groups = "drop"
+  )
+
+summary_methods <- survey_stats %>%
+  left_join(individual_stats, by = "Source") %>%
+  left_join(site_stats, by = "Source") %>%
+  left_join(province_stats, by = "Source") %>%
+  left_join(hex_stats, by = "Source") %>%
+  mutate(
+    
+    Measurements = coalesce(Measurements, 0L),
+    Mean_measurments = Measurements / Assemblages,
+
+    Shared_provinces = sprintf(
+      "%d/%d (%.1f%%)",
+      shared_provinces,
+      n_provinces,
+      100 * shared_provinces / n_provinces
+    ),
+
+    Shared_hexagons = sprintf(
+      "%d/%d (%.1f%%)",
+      shared_hexagons,
+      n_hexagons,
+      100 * shared_hexagons / n_hexagons
+    ),
+
+    System = case_when(
+      Source %in% c("rls", "bruvs_benthic") ~
+        "Demerso-benthic",
+
+      Source == "bruvs_pelagic" ~ "Pelagic"
+    ),
+
+    Method = case_when(
+      Source == "rls" ~ "*RLS*",
+      Source == "bruvs_benthic" ~ "*BRUVS benthic*",
+      Source == "bruvs_pelagic" ~ "*BRUVS pelagic*"
+    )
+  )
+
+summary_total <- tibble(
+  Source = "TOTAL",
+  System = "All surveys",
+  `Survey depth (m)` = format_depth_range(surveys$survey_depth),
+  Method = "**TOTAL**",
+
+  Species = 3220,
+
+  Assemblages = nrow(surveys),
+
+  Sites = nrow(
+    surveys_geo %>%
+      distinct(longitude, latitude)
+  ),
+
+  Measurements = nrow(individuals),
+
+  Mean_measurments = Measurements / Assemblages,
+
+  Protected = prop_known(surveys$inside_protection),
+
+  Shared_provinces = "—",
+  Shared_hexagons = "—"
+)
+
+# Tableau final
+summary_table <- bind_rows(
+  summary_total,
+  summary_methods
+) %>%
+  mutate(
+    System = factor(
+      System,
+      levels = c(
+        "All surveys",
+        "Demerso-benthic",
+        "Pelagic"
+      )),
+      Source = factor(
+        Source,
+        levels = c("rls", "bruvs_benthic", "bruvs_pelagic"))
+    ) %>%
+  arrange(System, Source) %>%
+  select(
+    System,
+    Method,
+    Species,
+    Assemblages,
+    `Survey depth (m)`,
+    Measurements,
+    Mean_measurments,
+    Protected,
+    Shared_provinces,
+    Shared_hexagons
+  )
+
+table_finale <- summary_table %>%
+  gt() %>%
+
+  # Titres
+  tab_header(
+    title = md(
+      "**Overview of sampling methods and geographic coverage**"
+    ),
+
+    subtitle = md(
+      "Marine fish assemblages surveyed using RLS and BRUVS"
+    )
+  ) %>%
+
+  # Groupes de colonnes
+  tab_spanner(
+    label = "Sampling characteristics",
+    columns = c(
+      Species,
+      Assemblages,
+      Measurements,
+      Mean_measurments,
+      Protected
+    )
+  ) %>%
+
+  tab_spanner(
+    label = "Geographic overlap",
+    columns = c(
+      Shared_provinces,
+      Shared_hexagons
+    )
+  ) %>%
+
+  # Noms des colonnes
+  cols_label(
+    Method = "Survey method",
+    Species = "Species",
+    Assemblages = "Assemblages",
+    Measurements = "Individuals measured",
+    Mean_measurments = "Mean indiv. / assemblage",
+    Protected = "Inside a protected area (%)",
+    Shared_provinces = "Provinces shared",
+    Shared_hexagons = "Hexagons shared (2°)"
+  ) %>%
+
+  # Format numérique
+  fmt_number(
+    columns = c(
+      Species,
+      Assemblages,
+      Measurements
+    ),
+    decimals = 0
+  ) %>%
+
+  fmt_number(
+    columns = Mean_measurments,
+    decimals = 1
+  ) %>%
+
+  fmt_percent(
+    columns = Protected,
+    decimals = 1
+  ) %>%
+
+  # Afficher les méthodes en italique
+  fmt_markdown(
+    columns = Method
+  ) %>%
+
+  # Alignement
+  cols_align(
+    align = "center",
+    columns = c(
+      Species,
+      Assemblages,
+      Measurements,
+      Mean_measurments,
+      Protected,
+      Shared_provinces,
+      Shared_hexagons
+    )
+  ) %>%
+
+  cols_align(
+    align = "left",
+    columns = Method
+  ) %>%
+
+  # Style général
+  tab_options(
+    table.background.color = "white",
+
+    heading.background.color = "white",
+
+    column_labels.background.color = "#F0F3F4",
+
+    row_group.background.color = "#F5F7F8",
+
+    table.border.top.color = "#40566B",
+    table.border.bottom.color = "#40566B",
+
+    table.font.names = c(
+      "Arial",
+      "Helvetica",
+      "sans-serif"
+    ),
+
+    table.font.size = 12,
+
+    data_row.padding = px(9)
+  ) %>%
+
+  # Mettre en valeur la ligne TOTAL
+  tab_style(
+    style = list(
+      cell_fill(color = "#EAF0F2"),
+      cell_text(weight = "bold")
+    ),
+
+    locations = cells_body(
+      rows = Method == "**TOTAL**"
+    )
+  ) %>%
+
+  # Notes méthodologiques
+  tab_source_note(
+    source_note = md(
+      "Shared provinces and hexagons indicate geographic units
+       surveyed by the focal method and at least one other method."
+    )
+  ) %>%
+
+  tab_source_note(
+    source_note = md(
+      "Percentages of protected assemblages exclude observations
+       with unknown protection status."
+    )
+  )
+
+table_finale
+
+# Export HTML
+gtsave(
+  table_finale,
+  "~/Sea_of_immaturity/figures/Figures articlesSummary_sampling_methods.html"
+)
+
+# Image haute résolution
+# Nécessite webshot2 et un navigateur compatible
+gtsave(
+  table_finale,
+  "~/Sea_of_immaturity/figures/Figures articles/Summary_sampling_methods.png",
+  vwidth = 1800,
+  zoom = 2
+)
+```
